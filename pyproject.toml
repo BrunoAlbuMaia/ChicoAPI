@@ -1,0 +1,77 @@
+[project]
+name = "chico-api"
+version = "0.1.0"
+description = "API do ChicoAI: tradutor e, depois, agente."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.169.1",
+    "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
+    "uvicorn>=0.58.0",
+]
+
+# O projeto é instalado apontando para src, e por isso os imports funcionam em qualquer ferramenta.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src"]
+sources = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --import-mode=importlib"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
+
+# As regras de camada do ARQUITETURA.md.
+[tool.importlinter]
+root_packages = ["application", "service", "domain", "infrastructure"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Cada camada so conhece as de baixo"
+type = "layers"
+layers = ["application", "service | infrastructure", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "Application nao conhece as implementacoes"
+type = "forbidden"
+source_modules = ["application"]
+forbidden_modules = ["infrastructure"]
+
+[[tool.importlinter.contracts]]
+name = "Domain e service nao conhecem bibliotecas externas"
+type = "forbidden"
+source_modules = ["domain", "service"]
+forbidden_modules = ["fastapi", "starlette", "pydantic", "pydantic_ai", "openai", "sqlalchemy", "ctranslate2"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.3",
+    "import-linter>=2.18",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

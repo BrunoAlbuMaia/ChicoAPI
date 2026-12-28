@@ -1,0 +1,38 @@
+# Confere cada envio: estilo, tipos, camadas e testes.
+name: Testes
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+# Um envio novo na mesma branch cancela a conferência do anterior.
+concurrency:
+  group: testes-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Uma falha não esconde as outras.
+      fail-fast: false
+      matrix:
+        conferencia:
+          - ruff check .
+          - ruff format --check .
+          - mypy
+          - lint-imports
+          - pytest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - run: uv sync --locked
+
+      - run: uv run ${{ matrix.conferencia }}
