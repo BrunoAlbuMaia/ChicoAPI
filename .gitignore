@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+
+# Segredos e configuração de cada computador
+.env
+
+# Modelos de tradução, baixados por comando
+models/
+
+# Editores
+.vs/
+.vscode/
+.idea/
+.agents/
