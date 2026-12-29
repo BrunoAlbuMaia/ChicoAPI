@@ -7,7 +7,13 @@ from settings import load_settings
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("CHICO_ENVIRONMENT", "CHICO_PORT", "CHICO_LOG_LEVEL"):
+    for name in (
+        "CHICO_ENVIRONMENT",
+        "CHICO_PORT",
+        "CHICO_LOG_LEVEL",
+        "CHICO_ACCESS_TOKEN",
+        "CHICO_PUBLIC_HOST",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -41,3 +47,18 @@ def test_invalid_value_stops_with_a_clear_message(monkeypatch: pytest.MonkeyPatc
     message = str(stopped.value)
     assert "CHICO_PORT" in message
     assert "valor-errado" not in message
+
+
+@pytest.mark.parametrize("token", [None, "", "curto"])
+def test_never_goes_public_without_a_good_token(
+    monkeypatch: pytest.MonkeyPatch, token: str | None
+) -> None:
+    monkeypatch.setenv("CHICO_PUBLIC_HOST", "chico.exemplo.com")
+    if token is not None:
+        monkeypatch.setenv("CHICO_ACCESS_TOKEN", token)
+
+    with pytest.raises(SystemExit) as stopped:
+        load_settings(env_file=None)
+
+    assert "CHICO_PUBLIC_HOST" in str(stopped.value)
+    assert "curto" not in str(stopped.value)
