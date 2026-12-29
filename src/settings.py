@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     models_dir: Path = PROJECT_DIR / "models"
     translation_threads: int = Field(default=4, ge=1, le=64)
     max_text_length: int = Field(default=5000, ge=1, le=50_000)
+    # Passou disso, o modelo local traduz no lugar da IA.
+    ai_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
     # O token vem antes: a conferência do endereço público depende dele.
     access_token: SecretStr | None = Field(default=None, min_length=32)

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 
 from application.controllers.translation_controller import TranslationController
 from application.schemas import TranslationRequest, TranslationResponse
@@ -19,5 +19,14 @@ def get_controller(request: Request) -> TranslationController:
 async def translate(
     body: TranslationRequest,
     controller: Annotated[TranslationController, Depends(get_controller)],
+    # No cabeçalho, e não no corpo: o corpo é o que mais acaba copiado em testes e exemplos.
+    ai_key: Annotated[
+        str | None,
+        Header(
+            alias="X-AI-Key",
+            pattern=r"^[\x21-\x7e]{1,300}$",
+            description="Sua chave da OpenAI. Sem ela, quem traduz é o modelo local.",
+        ),
+    ] = None,
 ) -> TranslationResponse:
-    return await controller.translate(body)
+    return await controller.translate(body, ai_key)
