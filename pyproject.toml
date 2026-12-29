@@ -1,12 +1,15 @@
 [project]
 name = "chico-api"
-version = "0.1.0"
+version = "0.2.0"
 description = "API do ChicoAI: tradutor e, depois, agente."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "ctranslate2>=4.9.5",
     "fastapi>=0.169.1",
+    "py3langid>=0.4.0",
     "pydantic-settings>=2.16.4",
+    "sentencepiece>=0.2.3",
     "structlog>=26.1.0",
     "uvicorn>=0.58.0",
 ]
@@ -25,12 +28,13 @@ sources = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers --import-mode=importlib"
 filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
-src = ["src"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
@@ -42,8 +46,12 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
-mypy_path = "src"
+mypy_path = ["src", "tests"]
 explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["ctranslate2.*", "sentencepiece.*", "py3langid.*"]
+ignore_missing_imports = true
 
 # As regras de camada do ARQUITETURA.md.
 [tool.importlinter]
@@ -65,7 +73,7 @@ forbidden_modules = ["infrastructure"]
 name = "Domain e service nao conhecem bibliotecas externas"
 type = "forbidden"
 source_modules = ["domain", "service"]
-forbidden_modules = ["fastapi", "starlette", "pydantic", "pydantic_ai", "openai", "sqlalchemy", "ctranslate2"]
+forbidden_modules = ["fastapi", "starlette", "pydantic", "pydantic_ai", "openai", "sqlalchemy", "ctranslate2", "sentencepiece", "py3langid"]
 
 [dependency-groups]
 dev = [

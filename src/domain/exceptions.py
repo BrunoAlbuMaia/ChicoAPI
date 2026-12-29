@@ -10,3 +10,10 @@ class ChicoError(Exception):
 
     code = "chico_error"
     title = "Não foi possível concluir o pedido"
+
+
+class TextTooLongError(ChicoError):
+    """O texto passou do tamanho que traduzimos de uma vez."""
+
+    code = "text_too_long"
+    title = "O texto é grande demais para traduzir de uma vez"
