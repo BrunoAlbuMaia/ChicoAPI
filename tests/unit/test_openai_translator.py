@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 
 import httpx2
@@ -10,10 +11,15 @@ import pytest
 from structlog.testing import capture_logs
 
 from domain.entities.ai_access import AiAccess
+from domain.entities.ai_usage import AiCallStatus, AiFeature, UsageUnit
 from domain.entities.language import Language
 from domain.entities.translation import AiFailure
 from domain.exceptions import AiFailedError
+from domain.interfaces.spending_guard import SpendingGuard
+from fakes import FakeUsageLedger
+from infrastructure.ai.openai_client import OpenAIClient
 from infrastructure.ai.openai_translator import OpenAITranslator
+from service.monthly_budget import NoBudget
 
 ACCESS = AiAccess("sk-chave-de-teste", "gpt-6-luna")
 SECRET = "texto da pessoa"  # noqa: S105
@@ -21,22 +27,32 @@ SECRET = "texto da pessoa"  # noqa: S105
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
 
-def answer(*lines: str, status: str = "completed") -> httpx2.Response:
+def answer(
+    *lines: str, status: str = "completed", usage: dict[str, Any] | None = None
+) -> httpx2.Response:
     content = [{"type": "output_text", "text": json.dumps({"lines": lines})}]
     output = [{"type": "reasoning"}, {"type": "message", "content": content}]
-    return httpx2.Response(200, json={"status": status, "output": output})
+    return httpx2.Response(200, json={"status": status, "output": output, "usage": usage})
 
 
 def refusal(status: int, **error: Any) -> httpx2.Response:
     return httpx2.Response(status, json={"error": error})
 
 
-def translate(handler: Handler, *texts: list[str]) -> list[list[str]]:
+def translate(
+    handler: Handler,
+    *texts: list[str],
+    ledger: FakeUsageLedger | None = None,
+    guard: SpendingGuard | None = None,
+    access: AiAccess = ACCESS,
+) -> list[list[str]]:
     async def run() -> list[list[str]]:
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as client:
-            translator = OpenAITranslator(client, timeout_seconds=5)
+            translator = OpenAITranslator(
+                OpenAIClient(client, ledger or FakeUsageLedger(), guard or NoBudget(), 5)
+            )
             return [
-                await translator.translate(lines, Language.PORTUGUESE, Language.ENGLISH, ACCESS)
+                await translator.translate(lines, Language.PORTUGUESE, Language.ENGLISH, access)
                 for lines in texts
             ]
 
@@ -116,3 +132,91 @@ def test_a_network_problem_is_not_an_unexpected_error(error: Exception) -> None:
         translate(handler, ["Oi"])
 
     assert failed.value.reason is AiFailure.UNAVAILABLE
+
+
+USAGE = {
+    "input_tokens": 1000,
+    "input_tokens_details": {"cached_tokens": 400},
+    "output_tokens": 200,
+}
+
+
+def test_every_call_is_recorded_with_what_it_cost() -> None:
+    ledger = FakeUsageLedger()
+
+    translate(lambda _: answer("Hi", usage=USAGE), [SECRET], ledger=ledger)
+
+    [usage] = ledger.recorded
+    assert (usage.feature, usage.status) == (AiFeature.TRANSLATION, AiCallStatus.COMPLETED)
+    assert (usage.provider, usage.model) == ("openai", "gpt-6-luna")
+    assert {item.unit: item.quantity for item in usage.items} == {
+        UsageUnit.INPUT_TOKENS: 600,
+        UsageUnit.CACHED_INPUT_TOKENS: 400,
+        UsageUnit.OUTPUT_TOKENS: 200,
+    }
+    # 600 x 0,10 + 400 x 0,01 + 200 x 0,50, por milhão.
+    assert usage.cost_usd == Decimal("0.000164")
+    assert SECRET not in repr(usage)
+    assert ACCESS.key not in repr(usage)
+
+
+def test_an_unusable_answer_still_counts_because_it_was_charged() -> None:
+    ledger = FakeUsageLedger()
+
+    with pytest.raises(AiFailedError):
+        translate(lambda _: answer("Uma", "Duas", usage=USAGE), ["Oi"], ledger=ledger)
+
+    assert ledger.recorded[0].cost_usd == Decimal("0.000164")
+
+
+def test_a_model_without_a_price_keeps_the_tokens() -> None:
+    ledger = FakeUsageLedger()
+    access = AiAccess(ACCESS.key, "modelo-novo")
+
+    translate(lambda _: answer("Hi", usage=USAGE), ["Oi"], ledger=ledger, access=access)
+
+    assert len(ledger.recorded[0].items) == 3
+    assert ledger.recorded[0].cost_usd is None
+
+
+def test_a_call_without_an_answer_is_recorded_as_a_timeout() -> None:
+    ledger = FakeUsageLedger()
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("demorou")
+
+    with pytest.raises(AiFailedError):
+        translate(handler, ["Oi"], ledger=ledger)
+
+    assert ledger.recorded[0].status is AiCallStatus.TIMED_OUT
+
+
+@pytest.mark.parametrize(("status", "recorded"), [(401, 0), (429, 1)])
+def test_a_refused_key_belongs_to_nobody(status: int, recorded: int) -> None:
+    ledger = FakeUsageLedger()
+
+    with pytest.raises(AiFailedError):
+        translate(lambda _: refusal(status), ["Oi"], ledger=ledger)
+
+    assert len(ledger.recorded) == recorded
+
+
+def test_over_the_limit_nothing_leaves_for_openai() -> None:
+    class Closed(SpendingGuard):
+        async def check(self, key_hash: str) -> None:
+            assert key_hash == ACCESS.key_hash
+            raise AiFailedError(AiFailure.LIMIT_REACHED)
+
+    ledger = FakeUsageLedger()
+    requests: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return answer("Hi")
+
+    with pytest.raises(AiFailedError) as failed:
+        translate(handler, ["Oi"], ledger=ledger, guard=Closed())
+
+    assert failed.value.reason is AiFailure.LIMIT_REACHED
+    assert requests == []
+    assert ledger.recorded == []

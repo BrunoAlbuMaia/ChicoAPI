@@ -21,6 +21,13 @@ class TextTooLongError(ChicoError):
     title = "O texto é grande demais para traduzir de uma vez"
 
 
+class UsageUnavailableError(ChicoError):
+    """O consumo não pode ser consultado: não há banco, ou ele não respondeu."""
+
+    code = "usage_unavailable"
+    title = "Não foi possível consultar o consumo agora"
+
+
 class AiFailedError(Exception):
     """A IA não traduziu. Não chega à pessoa como erro: o modelo local assume."""
 

@@ -17,6 +17,8 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 COPY --from=dependencies /app/.venv .venv
 COPY --from=models /app/models models
+COPY alembic.ini ./
+COPY migrations migrations
 COPY src src
 # Em número, porque o Kubernetes só confere que não é root quando o usuário é um número.
 USER 10001:10001

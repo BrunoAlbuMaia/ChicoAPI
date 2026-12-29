@@ -19,6 +19,9 @@ class AiFailure(StrEnum):
     MODEL_NOT_FOUND = "ai_model_not_found"
     RATE_LIMITED = "ai_rate_limited"
     UNAVAILABLE = "ai_unavailable"
+    LIMIT_REACHED = "ai_limit_reached"
+    # Sem saber quanto já foi gasto, não dá para garantir o limite.
+    USAGE_UNAVAILABLE = "ai_usage_unavailable"
 
 
 @dataclass(frozen=True, slots=True)
