@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ${APP_NAME}-ingress
+  labels:
+    app: ${APP_NAME}
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # Só HTTPS: por HTTP, o token e os textos passariam abertos pela internet.
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - ${INGRESS_HOST}
+      secretName: ${APP_NAME}-tls
+  rules:
+    - host: ${INGRESS_HOST}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ${APP_NAME}
+                port:
+                  number: 80

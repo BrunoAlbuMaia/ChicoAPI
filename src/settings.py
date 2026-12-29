@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "CHICO_"
@@ -23,6 +23,18 @@ class Settings(BaseSettings):
     models_dir: Path = PROJECT_DIR / "models"
     translation_threads: int = Field(default=4, ge=1, le=64)
     max_text_length: int = Field(default=5000, ge=1, le=50_000)
+
+    # O token vem antes: a conferência do endereço público depende dele.
+    access_token: SecretStr | None = Field(default=None, min_length=32)
+    public_host: str | None = Field(default=None, pattern=r"^[a-z0-9.-]+$")
+
+    @field_validator("public_host")
+    @classmethod
+    def _public_needs_token(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """Nunca abre a API para fora sem token."""
+        if value is not None and info.data.get("access_token") is None:
+            raise ValueError(f"exige também um {ENV_PREFIX}ACCESS_TOKEN válido")
+        return value
 
     @property
     def is_production(self) -> bool:
