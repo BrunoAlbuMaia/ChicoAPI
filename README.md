@@ -29,11 +29,19 @@ Invoke-RestMethod http://127.0.0.1:8000/v1/translations -Method Post -ContentTyp
 
 A API descobre o idioma e traduz para o outro. Em palavras soltas ela pode se enganar: nesse caso, informe `source` com `pt` ou `en`.
 
-A API atende só o próprio computador. Para desligar, `Ctrl+C`.
+Sem configurar nada, a API atende só o próprio computador. Para desligar, `Ctrl+C`.
 
 ## Configurar
 
 Nada é obrigatório. Para mudar a porta ou os logs, copie `.env.example` para `.env` e edite.
+
+Para atender por outro endereço, preencha `CHICO_PUBLIC_HOST` e `CHICO_ACCESS_TOKEN`. Um não funciona sem o outro. Quem chama envia `Authorization: Bearer <token>`.
+
+## Publicar no Kubernetes
+
+O GitHub publica sozinho cada envio para a `main`, no namespace `prd` e só por HTTPS. A imagem já leva os modelos.
+
+Antes do primeiro envio, crie no GitHub o ambiente `prd` com os secrets `KUBECONFIG`, a chave do cluster em base64, e `ACCESS_TOKEN`, com 32 letras ou mais. `DISCORD_WEBHOOK` é opcional.
 
 ## Conferir
 

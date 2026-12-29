@@ -1,0 +1,147 @@
+# Publica a main no Kubernetes, em prd.
+#
+# Secrets do ambiente prd no GitHub:
+#   KUBECONFIG       a chave do cluster, em base64
+#   ACCESS_TOKEN     o token que o Chico envia, com 32 letras ou mais
+#   DISCORD_WEBHOOK  opcional, avisa o resultado
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um deploy de cada vez, sem interromper o que já começou.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  APP_NAME: chicoapi
+  NAMESPACE: prd
+  INGRESS_HOST: chicoapi.72.61.63.26.nip.io
+  # O GitHub guarda a imagem. Ela é pública e não leva token nem chave.
+  IMAGE: ghcr.io/brunoalbumaia/chicoapi
+
+jobs:
+  testes:
+    # Pelo botão do GitHub dá para escolher qualquer branch. Só a main publica.
+    if: github.ref_name == 'main'
+    uses: ./.github/workflows/testes.yml
+
+  imagem:
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          # Guarda as etapas, para não baixar os modelos a cada envio.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  publicar:
+    needs: imagem
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: prd
+    env:
+      ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-kubectl@v3
+
+      - name: Conferir os secrets e preparar o acesso
+        env:
+          KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG }}
+        run: |
+          if [ -z "$KUBECONFIG_BASE64" ] || [ "${#ACCESS_TOKEN}" -lt 32 ]; then
+            echo "::error::Configure no GitHub os secrets KUBECONFIG e ACCESS_TOKEN (32 letras ou mais)."
+            exit 1
+          fi
+          mkdir -p "$HOME/.kube"
+          (umask 077 && echo "$KUBECONFIG_BASE64" | base64 -d > "$HOME/.kube/config")
+
+      - name: Conferir se o cluster consegue baixar a imagem
+        run: |
+          # Sem login, como o cluster faz.
+          if ! docker manifest inspect "$IMAGE:$GITHUB_SHA" > /dev/null; then
+            echo "::error::A imagem está privada. No GitHub, abra o pacote chicoapi, mude a visibilidade para pública e rode de novo."
+            exit 1
+          fi
+
+      - name: Criar o namespace e o Secret do token
+        run: |
+          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create secret generic "$APP_NAME-secrets" -n "$NAMESPACE" \
+            --from-literal=ACCESS_TOKEN="$ACCESS_TOKEN" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Aplicar os manifestos
+        run: |
+          export APP_NAME INGRESS_HOST
+          export DOCKER_IMAGE="$IMAGE:$GITHUB_SHA"
+          for file in .artifacts/*.yml; do
+            # shellcheck disable=SC2016
+            envsubst '$APP_NAME $DOCKER_IMAGE $INGRESS_HOST' < "$file" | kubectl apply -n "$NAMESPACE" -f -
+          done
+
+      - name: Esperar a versão nova subir
+        run: |
+          if ! kubectl rollout status "deployment/$APP_NAME" -n "$NAMESPACE" --timeout=300s; then
+            kubectl get pods -n "$NAMESPACE" -l "app=$APP_NAME"
+            kubectl logs "deployment/$APP_NAME" -n "$NAMESPACE" --tail=30 || true
+            exit 1
+          fi
+
+      - name: Traduzir pelo endereço público
+        run: |
+          # Na primeira vez, o certificado leva alguns minutos para sair.
+          curl --silent --show-error --fail --retry 30 --retry-delay 10 --retry-all-errors \
+            --output /dev/null "https://$INGRESS_HOST/health/live"
+
+          translate() {
+            curl --silent --output "$1" --write-out '%{http_code}' "https://$INGRESS_HOST/v1/translations" \
+              --header 'Content-Type: application/json' --data '{"text": "Estou com fome."}' "${@:2}"
+          }
+          without_token=$(translate /dev/null)
+          with_token=$(translate answer.json --header "Authorization: Bearer $ACCESS_TOKEN")
+          echo "sem token: $without_token, com token: $with_token"
+          cat answer.json
+          [ "$without_token" = 401 ] && [ "$with_token" = 200 ]
+
+      - name: Avisar no Discord
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          RESULT: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$WEBHOOK" ] || exit 0
+          if [ "$RESULT" = success ]; then title="✅ Deploy realizado"; else title="❌ Falha no deploy"; fi
+          jq -n --arg title "$title: $APP_NAME [$NAMESPACE]" --arg url "$RUN_URL" \
+            '{embeds: [{title: $title, url: $url}]}' |
+            curl --silent --show-error --header 'Content-Type: application/json' --data @- "$WEBHOOK" || true

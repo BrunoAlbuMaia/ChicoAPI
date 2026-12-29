@@ -32,38 +32,55 @@ spec:
               value: "production"
             - name: CHICO_PORT
               value: "8000"
-            # Igual ao limite de CPU: mais threads do que núcleos só deixa mais lento.
+            - name: CHICO_PUBLIC_HOST
+              value: "${INGRESS_HOST}"
+            - name: CHICO_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ${APP_NAME}-secrets
+                  key: ACCESS_TOKEN
+            # Igual ao limite de CPU. O servidor tem 2 núcleos, e o outro fica para os demais apps.
             - name: CHICO_TRANSLATION_THREADS
-              value: "2"
+              value: "1"
           resources:
             requests:
               memory: "768Mi"
               cpu: "250m"
             limits:
               memory: "1536Mi"
-              cpu: "2000m"
+              cpu: "1000m"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          # Por comando, porque a API recusa pedidos que não chegam como localhost.
+          # Ao iniciar, o py3langid descompacta aqui um arquivo de 66 MB e apaga em seguida.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # O Host é preciso porque a API recusa endereços que não conhece, como o IP do pod.
           readinessProbe:
-            exec:
-              command:
-                - python
-                - -c
-                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health/live", timeout=4)
-            initialDelaySeconds: 5
-            periodSeconds: 15
-            timeoutSeconds: 5
+            httpGet:
+              path: /health/live
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
           livenessProbe:
-            exec:
-              command:
-                - python
-                - -c
-                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health/live", timeout=4)
-            initialDelaySeconds: 30
-            periodSeconds: 30
-            timeoutSeconds: 5
+            httpGet:
+              path: /health/live
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
