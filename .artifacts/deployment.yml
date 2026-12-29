@@ -20,6 +20,32 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+      # Atualiza as tabelas antes. Se falhar, a versão que está no ar continua atendendo.
+      initContainers:
+        - name: migrations
+          image: ${DOCKER_IMAGE}
+          command: ["sh", "-c"]
+          args:
+            - if [ -n "$CHICO_DATABASE_URL" ]; then alembic upgrade head; else echo "Sem banco."; fi
+          env:
+            - name: CHICO_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ${APP_NAME}-secrets
+                  key: DATABASE_URL
+                  optional: true
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
       containers:
         - name: ${APP_NAME}
           image: ${DOCKER_IMAGE}
@@ -39,6 +65,13 @@ spec:
                 secretKeyRef:
                   name: ${APP_NAME}-secrets
                   key: ACCESS_TOKEN
+            # Sem o endereço do banco, a API traduz igual, só não guarda o consumo.
+            - name: CHICO_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ${APP_NAME}-secrets
+                  key: DATABASE_URL
+                  optional: true
             # Igual ao limite de CPU. O servidor tem 2 núcleos, e o outro fica para os demais apps.
             - name: CHICO_TRANSLATION_THREADS
               value: "1"
