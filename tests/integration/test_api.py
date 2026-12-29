@@ -1,16 +1,27 @@
 import uuid
 from collections.abc import Iterator
+from typing import Literal
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from structlog.testing import capture_logs
 
+from application.controllers.translation_controller import TranslationController
 from domain.exceptions import ChicoError
+from fakes import FakeDetector, FakeTranslator
 from main import create_app
+from service.translate_text import TranslateText
 from settings import Settings
 
+BASE_URL = "http://127.0.0.1:8000"
 SECRET = "texto da pessoa"  # noqa: S105
+
+
+def build_app(environment: Literal["development", "production"]) -> FastAPI:
+    controller = TranslationController(TranslateText(FakeTranslator(), FakeDetector(), 100))
+    return create_app(Settings(_env_file=None, environment=environment), controller)
 
 
 class Body(BaseModel):
@@ -19,7 +30,7 @@ class Body(BaseModel):
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    app = create_app(Settings(_env_file=None, environment="development"))
+    app = build_app("development")
 
     @app.get("/test/chico-error")
     async def chico_error() -> None:
@@ -32,7 +43,7 @@ def client() -> Iterator[TestClient]:
     @app.post("/test/body")
     async def body(body: Body) -> None: ...
 
-    with TestClient(app, raise_server_exceptions=False) as test_client:
+    with TestClient(app, base_url=BASE_URL, raise_server_exceptions=False) as test_client:
         yield test_client
 
 
@@ -84,7 +95,7 @@ def test_logs_never_have_what_the_person_wrote(client: TestClient, method: str, 
 
 
 def test_docs_only_exist_in_development(client: TestClient) -> None:
-    production = TestClient(create_app(Settings(_env_file=None, environment="production")))
+    production = TestClient(build_app("production"), base_url=BASE_URL)
 
     assert client.get("/docs").status_code == 200
     assert production.get("/docs").status_code == 404

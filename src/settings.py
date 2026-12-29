@@ -7,7 +7,8 @@ from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "CHICO_"
-ENV_FILE = Path(__file__).parent.parent / ".env"
+PROJECT_DIR = Path(__file__).parent.parent
+ENV_FILE = PROJECT_DIR / ".env"
 
 
 class Settings(BaseSettings):
@@ -18,6 +19,10 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "development"
     port: int = Field(default=8000, ge=1, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    models_dir: Path = PROJECT_DIR / "models"
+    translation_threads: int = Field(default=4, ge=1, le=64)
+    max_text_length: int = Field(default=5000, ge=1, le=50_000)
 
     @property
     def is_production(self) -> bool:
