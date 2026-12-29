@@ -8,10 +8,13 @@ from starlette.exceptions import HTTPException
 
 from application.problem import problem
 from application.request_id import REQUEST_ID_HEADER
-from domain.exceptions import ChicoError, TextTooLongError
+from domain.exceptions import ChicoError, TextTooLongError, UsageUnavailableError
 
 # Cada erro do domínio ganha aqui o seu status, na sprint em que nasce.
-STATUS_BY_ERROR: dict[type[ChicoError], int] = {TextTooLongError: 413}
+STATUS_BY_ERROR: dict[type[ChicoError], int] = {
+    TextTooLongError: 413,
+    UsageUnavailableError: 503,
+}
 DEFAULT_STATUS = 400
 
 HTTP_ERRORS = {

@@ -8,11 +8,9 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from structlog.testing import capture_logs
 
-from application.controllers.translation_controller import TranslationController
 from domain.exceptions import ChicoError
-from fakes import FakeAiTranslator, FakeDetector, FakeTranslator
+from fakes import fake_services
 from main import create_app
-from service.translate_text import TranslateText
 from settings import Settings
 
 BASE_URL = "http://127.0.0.1:8000"
@@ -20,10 +18,7 @@ SECRET = "texto da pessoa"  # noqa: S105
 
 
 def build_app(environment: Literal["development", "production"]) -> FastAPI:
-    controller = TranslationController(
-        TranslateText(FakeTranslator(), FakeAiTranslator(), FakeDetector(), 100)
-    )
-    return create_app(Settings(_env_file=None, environment=environment), controller)
+    return create_app(Settings(_env_file=None, environment=environment), fake_services(100))
 
 
 class Body(BaseModel):
