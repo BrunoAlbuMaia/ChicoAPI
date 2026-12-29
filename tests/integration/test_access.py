@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from application.controllers.translation_controller import TranslationController
-from fakes import FakeDetector, FakeTranslator
+from fakes import FakeAiTranslator, FakeDetector, FakeTranslator
 from main import create_app
 from service.translate_text import TranslateText
 from settings import Settings
@@ -14,7 +14,9 @@ TOKEN = "t" * 32
 
 @pytest.fixture
 def client() -> TestClient:
-    controller = TranslationController(TranslateText(FakeTranslator(), FakeDetector(), 20))
+    controller = TranslationController(
+        TranslateText(FakeTranslator(), FakeAiTranslator(), FakeDetector(), 20)
+    )
     settings = Settings(_env_file=None, access_token=SecretStr(TOKEN), public_host=PUBLIC_HOST)
     return TestClient(create_app(settings, controller), base_url=f"http://{PUBLIC_HOST}")
 

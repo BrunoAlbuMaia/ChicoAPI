@@ -2,7 +2,7 @@
 
 A API do [ChicoAI](https://github.com/BrunoAlbuMaia/ChicoAI). Primeiro um tradutor, para ajudar na imersão em inglês. Depois, um agente.
 
-> Em desenvolvimento. A API já traduz entre português e inglês, sem internet. O próximo passo é ligá-la ao Chico.
+> Em desenvolvimento. A API já traduz entre português e inglês, sem internet ou com IA, e o Chico já a usa.
 
 ## Ligar
 
@@ -28,6 +28,22 @@ Invoke-RestMethod http://127.0.0.1:8000/v1/translations -Method Post -ContentTyp
 ```
 
 A API descobre o idioma e traduz para o outro. Em palavras soltas ela pode se enganar: nesse caso, informe `source` com `pt` ou `en`.
+
+### Com IA
+
+Para traduções melhores, envie a sua chave da [OpenAI](https://platform.openai.com/api-keys) no cabeçalho `X-AI-Key`. O modelo é opcional, no campo `model`. Sem ele, vale o `gpt-6-luna`.
+
+```http
+POST /v1/translations
+X-AI-Key: sua-chave
+Content-Type: application/json
+
+{ "text": "Bora marcar um café?", "model": "gpt-6-luna" }
+```
+
+O texto vai para a OpenAI, e o uso é cobrado na conta da chave. A API não guarda a chave.
+
+Na resposta, `engine` diz quem traduziu: `ai` ou `local`. Se a IA falhar, o modelo local traduz e `warning` diz o motivo.
 
 Sem configurar nada, a API atende só o próprio computador. Para desligar, `Ctrl+C`.
 
