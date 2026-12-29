@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from domain.entities.language import Language
+from fakes import FakeAiTranslator
 from infrastructure.translation.ctranslate2_translator import CTranslate2Translator
 from infrastructure.translation.models import MODELS
 from infrastructure.translation.py3langid_detector import Py3LangidDetector
@@ -21,7 +22,9 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def translate_text() -> TranslateText:
-    return TranslateText(CTranslate2Translator(MODELS_DIR, threads=4), Py3LangidDetector(), 5000)
+    return TranslateText(
+        CTranslate2Translator(MODELS_DIR, threads=4), FakeAiTranslator(), Py3LangidDetector(), 5000
+    )
 
 
 @pytest.mark.parametrize(

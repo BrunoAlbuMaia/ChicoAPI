@@ -10,7 +10,7 @@ from structlog.testing import capture_logs
 
 from application.controllers.translation_controller import TranslationController
 from domain.exceptions import ChicoError
-from fakes import FakeDetector, FakeTranslator
+from fakes import FakeAiTranslator, FakeDetector, FakeTranslator
 from main import create_app
 from service.translate_text import TranslateText
 from settings import Settings
@@ -20,7 +20,9 @@ SECRET = "texto da pessoa"  # noqa: S105
 
 
 def build_app(environment: Literal["development", "production"]) -> FastAPI:
-    controller = TranslationController(TranslateText(FakeTranslator(), FakeDetector(), 100))
+    controller = TranslationController(
+        TranslateText(FakeTranslator(), FakeAiTranslator(), FakeDetector(), 100)
+    )
     return create_app(Settings(_env_file=None, environment=environment), controller)
 
 

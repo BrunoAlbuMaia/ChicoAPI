@@ -1,5 +1,7 @@
 """Erros das regras de negócio. Nenhum sabe que existe HTTP."""
 
+from domain.entities.translation import AiFailure
+
 
 class ChicoError(Exception):
     """Base dos nossos erros.
@@ -17,3 +19,11 @@ class TextTooLongError(ChicoError):
 
     code = "text_too_long"
     title = "O texto é grande demais para traduzir de uma vez"
+
+
+class AiFailedError(Exception):
+    """A IA não traduziu. Não chega à pessoa como erro: o modelo local assume."""
+
+    def __init__(self, reason: AiFailure) -> None:
+        super().__init__(reason)
+        self.reason = reason

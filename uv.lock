@@ -79,11 +79,12 @@ wheels = [
 
 [[package]]
 name = "chico-api"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "ctranslate2" },
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "py3langid" },
     { name = "pydantic-settings" },
     { name = "sentencepiece" },
@@ -104,6 +105,7 @@ dev = [
 requires-dist = [
     { name = "ctranslate2", specifier = ">=4.9.5" },
     { name = "fastapi", specifier = ">=0.169.1" },
+    { name = "httpx2", specifier = ">=2.18.3" },
     { name = "py3langid", specifier = ">=0.4.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sentencepiece", specifier = ">=0.2.3" },

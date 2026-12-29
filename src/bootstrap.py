@@ -1,6 +1,9 @@
 """O único lugar que conhece as classes concretas e as entrega a quem precisa."""
 
+import httpx2
+
 from application.controllers.translation_controller import TranslationController
+from infrastructure.ai.openai_translator import OpenAITranslator
 from infrastructure.logs import configure_logs
 from infrastructure.translation.ctranslate2_translator import (
     CTranslate2Translator,
@@ -16,7 +19,9 @@ def prepare(settings: Settings) -> None:
     configure_logs(level=settings.log_level, as_json=settings.is_production)
 
 
-def build_translation_controller(settings: Settings) -> TranslationController:
+def build_translation_controller(
+    settings: Settings, http_client: httpx2.AsyncClient
+) -> TranslationController:
     """Monta o tradutor. Sem os modelos, encerra dizendo como baixá-los."""
     try:
         translator = CTranslate2Translator(settings.models_dir, settings.translation_threads)
@@ -29,6 +34,7 @@ def build_translation_controller(settings: Settings) -> TranslationController:
     return TranslationController(
         TranslateText(
             translator=translator,
+            ai_translator=OpenAITranslator(http_client, settings.ai_timeout_seconds),
             detector=Py3LangidDetector(),
             max_length=settings.max_text_length,
         )
