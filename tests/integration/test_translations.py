@@ -4,10 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from application.controllers.translation_controller import TranslationController
-from fakes import FakeAiTranslator, FakeDetector, FakeTranslator
+from fakes import fake_services
 from main import create_app
-from service.translate_text import TranslateText
 from settings import Settings
 
 BASE_URL = "http://127.0.0.1:8000"
@@ -16,10 +14,7 @@ KEY = "sk-chave-de-teste"
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    controller = TranslationController(
-        TranslateText(FakeTranslator(), FakeAiTranslator(), FakeDetector(), 20)
-    )
-    app = create_app(Settings(_env_file=None), controller)
+    app = create_app(Settings(_env_file=None), fake_services(20))
     with TestClient(app, base_url=BASE_URL) as test_client:
         yield test_client
 

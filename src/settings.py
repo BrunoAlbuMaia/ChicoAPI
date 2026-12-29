@@ -1,7 +1,9 @@
 """Configurações da API, lidas do ambiente ou do arquivo .env."""
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,9 +28,27 @@ class Settings(BaseSettings):
     # Passou disso, o modelo local traduz no lugar da IA.
     ai_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
+    # Onde fica o consumo de IA. Sem ele, a API traduz igual, mas não guarda o consumo.
+    database_url: SecretStr | None = None
+    # O limite por mês de quem ainda não escolheu o seu, em dólar.
+    default_monthly_limit_usd: Decimal = Field(default=Decimal(1), ge=0, le=1000)
+    # Onde o mês começa e termina à meia-noite.
+    time_zone: ZoneInfo = ZoneInfo("America/Fortaleza")
+
     # O token vem antes: a conferência do endereço público depende dele.
     access_token: SecretStr | None = Field(default=None, min_length=32)
     public_host: str | None = Field(default=None, pattern=r"^[a-z0-9.-]+$")
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_async_driver(cls, value: SecretStr | None) -> SecretStr | None:
+        """Aceita o endereço comum do PostgreSQL e escolhe o driver que a API usa."""
+        if value is None:
+            return None
+        scheme, separator, rest = value.get_secret_value().partition("://")
+        if not separator or scheme not in ("postgres", "postgresql", "postgresql+asyncpg"):
+            raise ValueError("precisa começar com postgresql://")
+        return SecretStr(f"postgresql+asyncpg://{rest}")
 
     @field_validator("public_host")
     @classmethod

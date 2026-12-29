@@ -1,0 +1,17 @@
+# O banco para desenvolver neste computador: docker compose up -d
+# Com ele: CHICO_DATABASE_URL=postgresql://chico:chico@127.0.0.1:5433/chico
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chico
+      POSTGRES_PASSWORD: chico
+      POSTGRES_DB: chico
+    ports:
+      # Só este computador alcança. A 5432 costuma já estar em uso.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+
+volumes:
+  database:

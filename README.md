@@ -45,6 +45,20 @@ O texto vai para a OpenAI, e o uso é cobrado na conta da chave. A API não guar
 
 Na resposta, `engine` diz quem traduziu: `ai` ou `local`. Se a IA falhar, o modelo local traduz e `warning` diz o motivo.
 
+### Consumo de IA
+
+Com um PostgreSQL configurado, a API anota o que cada chamada de IA gastou, sem o texto e sem a chave. Para usar um neste computador, com o Docker ligado:
+
+```powershell
+docker compose up -d
+# No .env: CHICO_DATABASE_URL=postgresql://chico:chico@127.0.0.1:5433/chico
+uv run alembic upgrade head
+```
+
+`GET /v1/usage`, com a mesma `X-AI-Key`, mostra o consumo e o limite do mês, do primeiro ao último dia, no horário do Brasil. O custo é estimado pelos preços em `src/infrastructure/ai/prices.py`. O valor oficial é o do painel da OpenAI.
+
+`PUT /v1/usage/limit`, com `{"limit_usd": 2.50}`, muda o limite, que começa em 1 dólar. Ao atingi-lo, o modelo local traduz até o mês virar.
+
 Sem configurar nada, a API atende só o próprio computador. Para desligar, `Ctrl+C`.
 
 ## Configurar
