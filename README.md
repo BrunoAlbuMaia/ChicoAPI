@@ -2,7 +2,7 @@
 
 A API do [ChicoAI](https://github.com/BrunoAlbuMaia/ChicoAI). Primeiro um tradutor, para ajudar na imersão em inglês. Depois, um agente.
 
-> Em desenvolvimento. Por enquanto a API só diz que está no ar. A tradução entra na Sprint 2.
+> Em desenvolvimento. A API já traduz entre português e inglês, sem internet. O próximo passo é ligá-la ao Chico.
 
 ## Ligar
 
@@ -10,10 +10,24 @@ A API do [ChicoAI](https://github.com/BrunoAlbuMaia/ChicoAI). Primeiro um tradut
 
 ```powershell
 uv sync
+uv run python -m infrastructure.translation.download
 uv run python src/main.py
 ```
 
-Abra http://127.0.0.1:8000/health/live. A documentação das rotas fica em http://127.0.0.1:8000/docs.
+A segunda linha baixa os modelos de tradução, cerca de 300 MB, e só é necessária na primeira vez.
+
+## Traduzir
+
+Abra http://127.0.0.1:8000/docs, clique em **POST /v1/translations**, depois em **Try it out**, escreva o texto e clique em **Execute**.
+
+Ou pelo PowerShell:
+
+```powershell
+$corpo = @{ text = "Essa música não sai da minha cabeça!" } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/v1/translations -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($corpo))
+```
+
+A API descobre o idioma e traduz para o outro. Em palavras soltas ela pode se enganar: nesse caso, informe `source` com `pt` ou `en`.
 
 A API atende só o próprio computador. Para desligar, `Ctrl+C`.
 
@@ -31,7 +45,7 @@ uv run lint-imports
 uv run pytest
 ```
 
-São as mesmas conferências feitas pelo GitHub a cada envio.
+São as mesmas conferências feitas pelo GitHub a cada envio. Os testes com os modelos de verdade só rodam onde eles foram baixados.
 
 ## Pastas
 
@@ -42,3 +56,12 @@ São as mesmas conferências feitas pelo GitHub a cada envio.
 | `src/domain` | Entidades, interfaces e erros |
 | `src/infrastructure` | Tradução, IA, banco e o que mais for externo |
 | `tests` | Testes de unidade e de integração |
+
+## Créditos
+
+Os modelos de tradução derivam do [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), da Universidade de Helsinque, com licença [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+
+- **Português para inglês:** versão do [Argos Translate](https://github.com/argosopentech/argos-translate).
+- **Inglês para português:** [opus-mt-tc-big-en-pt](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt), [convertido por gabrielsmash](https://huggingface.co/gabrielsmash/opus-mt-tc-big-en-pt-ct2-int8).
+
+Eles rodam com o [CTranslate2](https://github.com/OpenNMT/CTranslate2). O idioma é descoberto com o [py3langid](https://github.com/adbar/py3langid).
